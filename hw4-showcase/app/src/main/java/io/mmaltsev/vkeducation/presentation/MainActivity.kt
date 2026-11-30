@@ -13,7 +13,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import io.mmaltsev.vkeducation.di.AppContainer
+import io.mmaltsev.vkeducation.VkEducationApplication
+import io.mmaltsev.vkeducation.presentation.appdetails.AppDetailsRoute
 import io.mmaltsev.vkeducation.presentation.appdetails.AppDetailsScreen
 import io.mmaltsev.vkeducation.presentation.appdetails.AppDetailsViewModel
 import io.mmaltsev.vkeducation.presentation.applist.AppListScreen
@@ -21,10 +22,9 @@ import io.mmaltsev.vkeducation.presentation.applist.AppListViewModel
 import io.mmaltsev.vkeducation.presentation.theme.VkEducationTheme
 
 private const val APP_LIST_ROUTE = "app_list"
-private const val APP_DETAILS_ROUTE = "app_details"
 
 class MainActivity : ComponentActivity() {
-    private val container = AppContainer()
+    private val container by lazy { (application as VkEducationApplication).container }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,15 +46,18 @@ class MainActivity : ComponentActivity() {
                         AppListScreen(
                             uiState = uiState,
                             onRetry = viewModel::load,
-                            onAppClick = { navController.navigate(APP_DETAILS_ROUTE) },
+                            onAppClick = { navController.navigate(AppDetailsRoute(it)) },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-                    composable(APP_DETAILS_ROUTE) {
+                    composable<AppDetailsRoute>() {
                         val viewModel: AppDetailsViewModel = viewModel(factory = container.viewModelFactory)
                         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                         AppDetailsScreen(
                             uiState = uiState,
+                            onRetry = viewModel::load,
+                            onWishlistClick = viewModel::toggleWishlist,
+                            onWishlistErrorDismissed = viewModel::dismissWishlistError,
                             onInstallClick = viewModel::onInstallClick,
                             onReadMoreClick = viewModel::expandDescription,
                             onBackClick = { navController.popBackStack() },

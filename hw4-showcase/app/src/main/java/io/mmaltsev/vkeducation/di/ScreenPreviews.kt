@@ -27,10 +27,13 @@ private fun AppListPreview() {
 private fun AppDetailsPreview() {
     VkEducationTheme {
         AppDetailsScreen(
-            uiState = AppDetailsUiState(
+            uiState = AppDetailsUiState.Content(
                 appDetails = previewRepository.getAppDetails(),
                 showcaseApps = previewRepository.getApps(),
             ),
+            onRetry = {},
+            onWishlistClick = {},
+            onWishlistErrorDismissed = {},
             onInstallClick = {},
             onReadMoreClick = {},
             onBackClick = {},

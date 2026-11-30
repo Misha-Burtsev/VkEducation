@@ -22,4 +22,13 @@
     <string name="cancel_install">Отменить (%1$d%%)</string>
     <string name="installed">Установлено</string>
     <string name="catalog_rating">★ %1$.1f</string>
+    <string name="app_details_back">Назад</string>
+    <string name="app_details_share">Поделиться</string>
+    <string name="app_details_load_error">Не удалось загрузить карточку приложения</string>
+    <string name="app_details_retry">Повторить</string>
+    <string name="wishlist_add">Добавить в избранное</string>
+    <string name="wishlist_remove">Удалить из избранного</string>
+    <string name="wishlist_added">В избранном</string>
+    <string name="wishlist_not_added">Вне избранного</string>
+    <string name="wishlist_update_error">Не удалось обновить избранное</string>
 </resources>

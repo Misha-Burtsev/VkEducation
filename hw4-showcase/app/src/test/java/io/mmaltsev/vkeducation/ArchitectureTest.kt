@@ -1,5 +1,9 @@
 package io.mmaltsev.vkeducation
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import io.mmaltsev.vkeducation.data.dto.AppDto
 import io.mmaltsev.vkeducation.data.dto.AppDetailsDto
 import io.mmaltsev.vkeducation.data.mapper.AppMapper
@@ -7,9 +11,21 @@ import io.mmaltsev.vkeducation.data.repository.LocalAppsRepository
 import io.mmaltsev.vkeducation.data.source.LocalAppsDataSource
 import io.mmaltsev.vkeducation.domain.model.App
 import io.mmaltsev.vkeducation.domain.model.AppDetails
+import io.mmaltsev.vkeducation.domain.model.CatalogApp
 import io.mmaltsev.vkeducation.domain.model.Category
+import io.mmaltsev.vkeducation.domain.repository.AppDetailsRepository
 import io.mmaltsev.vkeducation.domain.repository.AppsRepository
+import io.mmaltsev.vkeducation.presentation.appdetails.AppDetailsUiState
 import io.mmaltsev.vkeducation.presentation.appdetails.AppDetailsViewModel
+import io.mmaltsev.vkeducation.presentation.appdetails.InstallState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -57,21 +73,51 @@ class ArchitectureTest {
         assertEquals(4, details.screenshotUrlList.size)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun viewModelsUseInjectedRepositoryAndExpansionPreservesContent() {
-        val apps = listOf(App("Test", "Author", Category.APP, "test-icon"))
-        val details = AppDetails("Test", "Author", Category.APP, 0, 1f, "test-icon", emptyList(), "Text")
-        val repository = object : AppsRepository {
-            override fun getApps() = apps
-            override fun getAppDetails() = details
+    fun wishlistEmissionPreservesExpandedDescriptionAndInstallation() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val repository = LocalAppsRepository(LocalAppsDataSource(), mapper)
+        val details = repository.getAppDetails()
+        val app = CatalogApp("app-1", details.name, details.description, "game", details.iconUrl)
+        val updates = MutableStateFlow(details)
+        val detailsRepository = object : AppDetailsRepository {
+            override suspend fun refreshAppDetails(app: CatalogApp) = Unit
+            override fun observeAppDetails(id: String) = updates
+            override suspend fun toggleWishlist(id: String) {
+                assertEquals(app.id, id)
+                updates.value = updates.value.copy(isInWishlist = !updates.value.isInWishlist)
+            }
         }
-        val viewModel = AppDetailsViewModel(repository)
-        val initial = viewModel.uiState.value
-        assertEquals(details, initial.appDetails)
-        assertEquals(apps, initial.showcaseApps)
-        assertFalse(initial.descriptionExpanded)
-        viewModel.expandDescription()
-        viewModel.expandDescription()
-        assertEquals(initial.copy(descriptionExpanded = true), viewModel.uiState.value)
+        val store = ViewModelStore()
+        try {
+            val factory = viewModelFactory {
+                initializer { AppDetailsViewModel(app, repository, detailsRepository) }
+            }
+            val viewModel = ViewModelProvider.create(store, factory)[AppDetailsViewModel::class]
+            runCurrent()
+            val initial = viewModel.uiState.value as AppDetailsUiState.Content
+            assertEquals(details, initial.appDetails)
+            assertEquals(repository.getApps(), initial.showcaseApps)
+            assertFalse(initial.isInWishlist)
+
+            viewModel.expandDescription()
+            viewModel.onInstallClick()
+            viewModel.toggleWishlist()
+            runCurrent()
+
+            assertEquals(
+                initial.copy(
+                    appDetails = details.copy(isInWishlist = true),
+                    descriptionExpanded = true,
+                    installState = InstallState.Installing(0),
+                ),
+                viewModel.uiState.value,
+            )
+        } finally {
+            store.clear()
+            Dispatchers.resetMain()
+        }
     }
 }

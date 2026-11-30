@@ -57,27 +57,30 @@ fun AppDetailsHeader(
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.headlineSmall,
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = appDetails.developer,
-                fontSize = 12.sp,
-            )
+            if (appDetails.developer.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(text = appDetails.developer, fontSize = 12.sp)
+            }
             Spacer(Modifier.height(4.dp))
             Row {
-                Column(Modifier.width(IntrinsicSize.Max)) {
-                    Text(
-                        text = "${appDetails.ageRating}+",
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(text = stringResource(R.string.app_details_age))
+                appDetails.ageRating?.let { ageRating ->
+                    Column(Modifier.width(IntrinsicSize.Max)) {
+                        Text(
+                            text = "$ageRating+",
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(text = stringResource(R.string.app_details_age))
+                    }
                 }
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(text = "${appDetails.size.roundToInt()} MB")
-                    Spacer(Modifier.height(4.dp))
-                    Text(text = stringResource(R.string.app_details_size))
+                appDetails.size?.let { size ->
+                    if (appDetails.ageRating != null) Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(text = "${size.roundToInt()} MB")
+                        Spacer(Modifier.height(4.dp))
+                        Text(text = stringResource(R.string.app_details_size))
+                    }
                 }
             }
         }
