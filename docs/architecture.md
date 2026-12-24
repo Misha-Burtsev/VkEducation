@@ -1,0 +1,25 @@
+# Архитектура VkEducation
+
+В проекте `hw4-showcase` пакеты находятся под `io.mmaltsev.vkeducation`.
+
+| Пакет | Ответственность | Пример |
+| --- | --- | --- |
+| `presentation` | Навигация, экраны Compose, обработка событий и состояние экрана во ViewModel | [MainActivity](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/presentation/MainActivity.kt), [AppDetailsScreen](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/presentation/appdetails/AppDetailsScreen.kt) |
+| `domain` | Модели приложения, контракты репозиториев и сценарии работы с данными | [AppDetails](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/domain/model/AppDetails.kt), [AppDetailsRepository](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/domain/repository/AppDetailsRepository.kt), [LoadCatalogRatingsUseCase](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/domain/usecase/LoadCatalogRatingsUseCase.kt) |
+| `data` | Retrofit, локальные данные, Room, преобразование DTO и сущностей БД в модели домена | [NetworkCatalogRepository](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/data/repository/NetworkCatalogRepository.kt), [AppDetailsRepositoryImpl](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/data/repository/AppDetailsRepositoryImpl.kt) |
+| `di` | Создание зависимостей и фабрика ViewModel | [AppContainer](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/di/AppContainer.kt) |
+
+## Как создаётся ViewModel карточки
+
+[VkEducationApplication](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/VkEducationApplication.kt) лениво создаёт `AppContainer`. В [MainActivity](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/presentation/MainActivity.kt) при выборе приложения из каталога Navigation Compose открывает [AppDetailsRoute](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/presentation/appdetails/AppDetailsRoute.kt). Для этого назначения вызов `viewModel(factory = container.viewModelFactory)` получает ViewModel из текущей записи стека навигации.
+
+В [AppContainer](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/di/AppContainer.kt) фабрика читает аргументы через `createSavedStateHandle().toRoute<AppDetailsRoute>().toCatalogApp()` и вызывает `AppDetailsViewModel(app, repository, detailsRepository)`. Здесь `repository` — локальный `AppsRepository` для витрины, а `detailsRepository` — реализация `AppDetailsRepository` с DAO, маппером и локальным репозиторием.
+
+## Откуда берутся данные карточки
+
+1. [AppDetailsViewModel](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/presentation/appdetails/AppDetailsViewModel.kt) получает витрину через `showcaseRepository.getApps()`. В `init` вызывается `load()`, который запускает корутину в `viewModelScope` и вызывает `repository.refreshAppDetails(app)`.
+2. [AppDetailsRepositoryImpl](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/data/repository/AppDetailsRepositoryImpl.kt) дополняет данные каталога локальным примером. Вызов `localApps.getAppDetails()` в [LocalAppsRepository](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/data/repository/LocalAppsRepository.kt) читает DTO из [LocalAppsDataSource](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/data/source/LocalAppsDataSource.kt) и передаёт его в [AppMapper](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/data/mapper/AppMapper.kt). Репозиторий карточки использует этот пример только при точном совпадении названия. У примера есть четыре URL снимков. Для остальных приложений список пуст. Сетевой каталог загружается отдельно через [NetworkCatalogRepository](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/data/repository/NetworkCatalogRepository.kt).
+3. [AppDetailsEntityMapper](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/data/mapper/AppDetailsEntityMapper.kt) преобразует карточку в сущность. [AppDetailsDao](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/data/database/AppDetailsDao.kt) сохраняет её по ID в транзакции `saveAppDetails`, сохраняя прежний статус избранного.
+4. После обновления `load()` подписывается на `repository.observeAppDetails(app.id)`. DAO возвращает `Flow` из Room. Репозиторий отбрасывает пустые и повторные записи и преобразует сущности обратно в `AppDetails`.
+5. На первой выдаче ViewModel создаёт `AppDetailsUiState.Content`. При последующих обновлениях `state.copy(appDetails = details)` сохраняет раскрытое описание и состояние установки. Например, нажатие на сердце меняет запись в Room, после чего подписка получает новый статус. Ошибка загрузки переводит экран в `Error`.
+6. В [MainActivity](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/presentation/MainActivity.kt) вызов `uiState.collectAsStateWithLifecycle()` превращает `StateFlow` в наблюдаемое состояние Compose. Когда оно меняется, Compose обновляет читающие его элементы. [AppDetailsScreen](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/presentation/appdetails/AppDetailsScreen.kt) передаёт непустой `screenshotUrlList` в [ScreenshotsList](../hw4-showcase/app/src/main/java/io/mmaltsev/vkeducation/presentation/appdetails/ScreenshotsList.kt).

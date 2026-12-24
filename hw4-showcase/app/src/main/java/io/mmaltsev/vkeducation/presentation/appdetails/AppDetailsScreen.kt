@@ -17,6 +17,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -87,11 +91,23 @@ fun AppDetailsScreen(
                 .padding(horizontal = 16.dp)
         )
         Spacer(Modifier.height(12.dp))
-        if (appDetails.screenshotUrlList.isNotEmpty()) {
+        val screenshots = appDetails.screenshotUrlList
+        if (screenshots.isNotEmpty()) {
+            var selectedIndex by rememberSaveable(screenshots) { mutableStateOf<Int?>(null) }
             ScreenshotsList(
-                screenshotUrlList = appDetails.screenshotUrlList,
+                screenshotUrlList = screenshots,
+                onScreenshotClick = { selectedIndex = it },
                 contentPadding = PaddingValues(horizontal = 16.dp),
             )
+            selectedIndex?.takeIf { it in screenshots.indices }?.let { index ->
+                ScreenshotViewer(
+                    screenshotUrl = screenshots[index],
+                    index = index,
+                    count = screenshots.size,
+                    onIndexChange = { selectedIndex = it },
+                    onClose = { selectedIndex = null },
+                )
+            }
             Spacer(Modifier.height(12.dp))
         }
         AppDescription(
